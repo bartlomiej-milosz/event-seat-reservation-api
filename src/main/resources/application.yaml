@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: event-seat-reservation-api
+  config:
+    import: optional:file:./.env[.properties]
+  datasource:
+    url: jdbc:oracle:thin:@//127.0.0.1:${DB_PORT:1521}/FREEPDB1
+    username: seat_app
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+server:
+  address: 127.0.0.1
+  port: ${APP_PORT:8080}
+
+springdoc:
+  swagger-ui:
+    disable-swagger-default-url: true
