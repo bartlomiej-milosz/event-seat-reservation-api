@@ -1,0 +1,86 @@
+# Event Seat Reservation API
+
+A local Java 25 starter for booking numbered seats at events. The included endpoint lists events from Oracle. The schema and tests establish the booking rules for the reservation endpoints you will implement. The example data uses two boxing nights in the same arena.
+
+## Start locally
+
+Install Docker with Compose v2, Make and OpenSSL. From the repository root:
+
+```sh
+make up
+```
+
+Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html) after the application starts. Oracle can take a moment on the first run. Use `make logs` to follow startup. Flyway creates the schema and Hibernate validates the mapped entities. Try `GET /api/events` to see an empty list.
+
+Load the optional demo once per database, after the first application startup:
+
+```sh
+make demo
+curl http://127.0.0.1:8080/api/events
+```
+
+The response lists Friday Boxing Night and Saturday Boxing Night. Seat A-12 is reserved on Friday and available on Saturday. `make down` stops the stack and preserves the data.
+
+### Develop on the host
+
+Use JDK 25. `make run` starts Oracle in Docker and runs Spring Boot with the Maven Wrapper on the host. To use your IDE, run `make db`, stop the Compose app if it is running, then launch `ReservationApplication` with this directory as the working directory.
+
+`make init` generates a private, Git-ignored `.env` from `.env.example`. The local startup targets call it automatically. Keep the file with the database volume: Oracle uses its initial passwords when creating the database. The app connects as `seat_app`. Both published ports bind to loopback. To avoid a port conflict, edit `APP_PORT` or `DB_PORT` in `.env` before starting. In SQL Developer use host `127.0.0.1`, the configured database port (default `1521`), service `FREEPDB1`, and the app credentials. `make sql` opens SQL*Plus in the database container.
+
+## Database model
+
+[Oracle migration](src/main/resources/db/migration/V1__create_reservation_schema.sql) · [Optional demo data](examples/boxing-night.sql)
+
+```mermaid
+erDiagram
+    VENUES ||--o{ SECTORS : contains
+    SECTORS ||--o{ SEATS : contains
+    VENUES ||--o{ EVENTS : hosts
+    EVENTS ||--o{ EVENT_SEATS : offers
+    SEATS ||--o{ EVENT_SEATS : appears_in
+    CUSTOMERS ||--o{ RESERVATIONS : makes
+    EVENTS ||--o{ RESERVATIONS : receives
+    RESERVATIONS ||--o{ RESERVATION_ITEMS : contains
+    EVENT_SEATS ||--o{ RESERVATION_ITEMS : booking_history
+```
+
+- A physical seat belongs to a sector. An event seat is identified by `(event_id, seat_id)`. Composite foreign keys ensure that a seat offered for an event belongs to its venue and that every reservation item belongs to the reservation's event.
+- An item with `released_at IS NULL` holds the seat. An Oracle function-based unique index allows only one such item per event seat, including concurrent inserts. Released items stay in the history. Availability is derived from these rows.
+- The application should insert one reservation and all requested items in one transaction. Cancellation should set `released_at` on all active items of the reservation in one transaction. This keeps the reservation and its places consistent without a separate availability flag.
+- Flyway owns the DDL. Add a new versioned migration for later changes. `ddl-auto: validate` checks existing JPA mappings at startup.
+
+Try this availability query in `make sql` after loading the demo:
+
+```sql
+SELECT e.name, s.row_label, s.seat_number
+FROM event_seats es
+JOIN events e ON e.id = es.event_id
+JOIN seats s ON s.id = es.seat_id
+WHERE NOT EXISTS (
+    SELECT 1 FROM reservation_items ri
+    WHERE ri.event_id = es.event_id
+      AND ri.seat_id = es.seat_id
+      AND ri.released_at IS NULL
+)
+ORDER BY e.starts_at, s.row_label, s.seat_number;
+```
+
+## Next features to implement
+
+1. `GET /api/events/{id}/seats` — return available seats. Start from the SQL above. Use JPA for ordinary persistence and an explicit query for this read if useful.
+2. `POST /api/events/{id}/reservations` — accept a customer ID and a non-empty list of distinct seat IDs. Roll back the whole booking on a conflict. Translate the active-seat uniqueness violation into HTTP 409. Test two concurrent HTTP requests and a multi-seat booking with one unavailable seat.
+3. `DELETE /api/reservations/{id}` — release the items, retain history, and make repeat cancellation safe. Check that the same physical seat at another event remains unaffected.
+
+## Tests and Git
+
+| Command | Purpose |
+| --- | --- |
+| `make` | List all local commands |
+| `make fmt` | Apply Google Java Format through Spotless |
+| `make test` | Run the JUnit/Mockito MVC test on the host |
+| `make verify` | Check formatting, run unit tests, build the JAR and run the Oracle integration test |
+| `make up` / `make down` | Start / stop the full local stack |
+
+`make verify` requires Docker and JDK 25. Testcontainers starts its own Oracle Free database, applies Flyway and exercises competing inserts from separate connections, independent events and rebooking after release. GitHub Actions runs Maven verification and builds the local image on pushes and pull requests.
+
+Use Conventional Commits with an English imperative subject, for example `feat: list available event seats`, `test: cover concurrent reservation requests`, or `fix: release all seats when cancelling a reservation`.
