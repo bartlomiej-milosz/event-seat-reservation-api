@@ -10,4 +10,4 @@ password=$(openssl rand -hex 16)
 admin_password=$(openssl rand -hex 16)
 set -C
 sed -e "s/^DB_PASSWORD=$/DB_PASSWORD=$password/" \
-    -e "s/^ORACLE_ADMIN_PASSWORD=$/ORACLE_ADMIN_PASSWORD=$admin_password/" .env.example > .env
+    -e "s/^ORACLE_ADMIN_PASSWORD=$/ORACLE_ADMIN_PASSWORD=$admin_password/" .env.example >.env
