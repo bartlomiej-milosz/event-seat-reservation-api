@@ -26,7 +26,7 @@ sql: db ## Open SQL*Plus as the application user
 	docker compose exec db sh -c 'exec sqlplus -L "$$APP_USER/$$APP_USER_PASSWORD@//localhost:1521/FREEPDB1"'
 
 demo: db ## Load two example events once after the first application start
-	docker compose exec -T db sh -c 'exec sqlplus -s -L "$$APP_USER/$$APP_USER_PASSWORD@//localhost:1521/FREEPDB1"' < examples/boxing-night.sql
+	docker compose exec -T db sh -c 'exec sqlplus -s -L "$$APP_USER/$$APP_USER_PASSWORD@//localhost:1521/FREEPDB1"' < demo/boxing-night.sql
 
 logs: .env ## Follow application logs
 	docker compose logs --tail=100 -f app

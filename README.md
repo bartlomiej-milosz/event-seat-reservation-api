@@ -29,20 +29,9 @@ Use JDK 25. `make run` starts Oracle in Docker and runs Spring Boot with the Mav
 
 ## Database model
 
-[Oracle migration](src/main/resources/db/migration/V1__create_reservation_schema.sql) · [Optional demo data](examples/boxing-night.sql)
+![Oracle database diagram showing the eight tables and their relationships for event seat reservations](schema/redgate_schema.svg)
 
-```mermaid
-erDiagram
-    VENUES ||--o{ SECTORS : contains
-    SECTORS ||--o{ SEATS : contains
-    VENUES ||--o{ EVENTS : hosts
-    EVENTS ||--o{ EVENT_SEATS : offers
-    SEATS ||--o{ EVENT_SEATS : appears_in
-    CUSTOMERS ||--o{ RESERVATIONS : makes
-    EVENTS ||--o{ RESERVATIONS : receives
-    RESERVATIONS ||--o{ RESERVATION_ITEMS : contains
-    EVENT_SEATS ||--o{ RESERVATION_ITEMS : booking_history
-```
+[Oracle migration](src/main/resources/db/migration/V1__create_reservation_schema.sql) · [Redgate model import template](schema/redgate_sql_template.sql) · [Optional demo data](demo/boxing-night.sql)
 
 - A physical seat belongs to a sector. An event seat is identified by `(event_id, seat_id)`. Composite foreign keys ensure that a seat offered for an event belongs to its venue and that every reservation item belongs to the reservation's event.
 - An item with `released_at IS NULL` holds the seat. An Oracle function-based unique index allows only one such item per event seat, including concurrent inserts. Released items stay in the history. Availability is derived from these rows.
@@ -73,13 +62,13 @@ ORDER BY e.starts_at, s.row_label, s.seat_number;
 
 ## Tests and Git
 
-| Command | Purpose |
-| --- | --- |
-| `make` | List all local commands |
-| `make fmt` | Apply Google Java Format through Spotless |
-| `make test` | Run the JUnit/Mockito MVC test on the host |
-| `make verify` | Check formatting, run unit tests, build the JAR and run the Oracle integration test |
-| `make up` / `make down` | Start / stop the full local stack |
+| Command                     | Purpose                                                                             |
+| --------------------------- | ----------------------------------------------------------------------------------- |
+| `make`                    | List all local commands                                                             |
+| `make fmt`                | Apply Google Java Format through Spotless                                           |
+| `make test`               | Run the JUnit/Mockito MVC test on the host                                          |
+| `make verify`             | Check formatting, run unit tests, build the JAR and run the Oracle integration test |
+| `make up` / `make down` | Start / stop the full local stack                                                   |
 
 `make verify` requires Docker and JDK 25. Testcontainers starts its own Oracle Free database, applies Flyway and exercises competing inserts from separate connections, independent events and rebooking after release. GitHub Actions runs Maven verification and builds the local image on pushes and pull requests.
 
