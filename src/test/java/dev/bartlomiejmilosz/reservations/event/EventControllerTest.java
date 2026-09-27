@@ -14,12 +14,13 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class EventControllerTest {
   @Test
   void returnsEventSummaries() throws Exception {
-    var events = mock(EventRepository.class);
+    var eventServiceMock = mock(EventService.class);
     var gala =
-        new EventSummary(1L, 2L, "Boxing night", OffsetDateTime.parse("2027-03-06T19:00:00+01:00"));
-    when(events.findAllProjectedByOrderByStartsAtAscIdAsc()).thenReturn(List.of(gala));
+        new EventResponse(
+            1L, 2L, "Boxing night", OffsetDateTime.parse("2027-03-06T19:00:00+01:00"));
+    when(eventServiceMock.getAllEvents()).thenReturn(List.of(gala));
 
-    MockMvcBuilders.standaloneSetup(new EventController(events))
+    MockMvcBuilders.standaloneSetup(new EventController(eventServiceMock))
         .build()
         .perform(get("/api/events"))
         .andExpect(status().isOk())

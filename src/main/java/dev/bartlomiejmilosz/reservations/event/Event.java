@@ -25,4 +25,26 @@ class Event {
   private OffsetDateTime startsAt;
 
   protected Event() {}
+
+  Event(Long venueId, String name, OffsetDateTime startsAt) {
+    this.venueId = venueId;
+    this.name = name;
+    this.startsAt = startsAt;
+  }
+
+  Long getId() {
+    return this.id;
+  }
+
+  Long getVenueId() {
+    return this.venueId;
+  }
+
+  String getName() {
+    return this.name;
+  }
+
+  OffsetDateTime getStartsAt() {
+    return this.startsAt;
+  }
 }
