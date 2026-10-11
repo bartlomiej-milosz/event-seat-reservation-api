@@ -36,17 +36,17 @@ class ReservationSchemaIT {
   @Test
   void onlyOneConcurrentClaimSucceedsUntilTheSeatIsReleased() throws Exception {
     var sql = new JdbcTemplate(dataSource);
-    sql.update("insert into venues (id, name, city) values (1, 'Arena', 'Warsaw')");
-    sql.update("insert into sectors (venue_id, code) values (1, 'Floor')");
+    sql.update("INSERT INTO VENUES (ID, NAME, CITY) VALUES (1, 'Arena', 'Warsaw')");
+    sql.update("INSERT INTO SECTORS (VENUE_ID, CODE) VALUES (1, 'Floor')");
     sql.update(
-        "insert into seats (id, venue_id, sector_code, row_label, seat_number) values (1, 1, 'Floor', 'A', 12)");
-    sql.update("insert into customers (id, display_name) values (1, 'Fan')");
+        "INSERT INTO SEATS (ID, VENUE_ID, SECTOR_CODE, ROW_LABEL, SEAT_NUMBER) VALUES (1, 1, 'Floor', 'A', 12)");
+    sql.update("INSERT INTO CUSTOMERS (ID, DISPLAY_NAME) VALUES (1, 'Fan')");
     for (int id : new int[] {1, 2}) {
       sql.update(
-          "insert into events (id, venue_id, name, starts_at) values (?, 1, 'Boxing night', systimestamp)",
+          "INSERT INTO EVENTS (ID, VENUE_ID, NAME, STARTS_AT) VALUES (?, 1, 'Boxing night', SYSTIMESTAMP)",
           id);
-      sql.update("insert into event_seats (event_id, seat_id, venue_id) values (?, 1, 1)", id);
-      sql.update("insert into reservations (id, event_id, customer_id) values (?, 1, 1)", id);
+      sql.update("INSERT INTO EVENT_SEATS (EVENT_ID, SEAT_ID, VENUE_ID) VALUES (?, 1, 1)", id);
+      sql.update("INSERT INTO RESERVATIONS (ID, EVENT_ID, CUSTOMER_ID) VALUES (?, 1, 1)", id);
     }
     var start = new CyclicBarrier(2);
     try (var workers = Executors.newFixedThreadPool(2)) {
@@ -57,17 +57,17 @@ class ReservationSchemaIT {
           .containsExactlyInAnyOrder(true, false);
     }
 
-    sql.update("insert into reservations (id, event_id, customer_id) values (3, 2, 1)");
+    sql.update("INSERT INTO RESERVATIONS (ID, EVENT_ID, CUSTOMER_ID) VALUES (3, 2, 1)");
     sql.update(
-        "insert into reservation_items (reservation_id, event_id, seat_id) values (3, 2, 1)");
+        "INSERT INTO RESERVATION_ITEMS (RESERVATION_ID, EVENT_ID, SEAT_ID) VALUES (3, 2, 1)");
     assertThat(
             sql.update(
-                "update reservation_items set released_at = systimestamp where event_id = 1"))
+                "UPDATE RESERVATION_ITEMS SET RELEASED_AT = SYSTIMESTAMP WHERE EVENT_ID = 1"))
         .isOne();
-    sql.update("insert into reservations (id, event_id, customer_id) values (4, 1, 1)");
+    sql.update("INSERT INTO RESERVATIONS (ID, EVENT_ID, CUSTOMER_ID) VALUES (4, 1, 1)");
     sql.update(
-        "insert into reservation_items (reservation_id, event_id, seat_id) values (4, 1, 1)");
-    assertThat(sql.queryForObject("select count(*) from reservation_items", Integer.class))
+        "INSERT INTO RESERVATION_ITEMS (RESERVATION_ID, EVENT_ID, SEAT_ID) VALUES (4, 1, 1)");
+    assertThat(sql.queryForObject("SELECT COUNT(*) FROM RESERVATION_ITEMS", Integer.class))
         .isEqualTo(3);
   }
 
@@ -75,7 +75,7 @@ class ReservationSchemaIT {
     try (var connection = dataSource.getConnection();
         var statement =
             connection.prepareStatement(
-                "insert into reservation_items (reservation_id, event_id, seat_id) values (?, 1, 1)")) {
+                "INSERT INTO RESERVATION_ITEMS (RESERVATION_ID, EVENT_ID, SEAT_ID) VALUES (?, 1, 1)")) {
       connection.setAutoCommit(true);
       statement.setInt(1, reservationId);
       statement.setQueryTimeout(15);

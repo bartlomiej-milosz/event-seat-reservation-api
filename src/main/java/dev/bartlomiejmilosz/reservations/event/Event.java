@@ -9,19 +9,20 @@ import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
 
 @Entity
-@Table(name = "events")
+@Table(name = "EVENTS")
 class Event {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
+  @Column(name = "ID")
   private Long id;
 
-  @Column(name = "venue_id", nullable = false)
+  @Column(name = "VENUE_ID", nullable = false)
   private Long venueId;
 
-  @Column(nullable = false, length = 160)
+  @Column(name = "NAME", nullable = false, length = 160)
   private String name;
 
-  @Column(name = "starts_at", nullable = false)
+  @Column(name = "STARTS_AT", nullable = false)
   private OffsetDateTime startsAt;
 
   protected Event() {}
