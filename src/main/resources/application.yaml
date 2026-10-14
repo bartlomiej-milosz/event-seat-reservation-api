@@ -5,14 +5,25 @@ spring:
     import: optional:file:./.env[.properties]
   datasource:
     url: jdbc:oracle:thin:@//127.0.0.1:${DB_PORT:1521}/FREEPDB1
-    username: seat_app
-    password: ${DB_PASSWORD}
+    username: SPRING_APP
+    password: ${SPRING_APP_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
       naming:
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    properties:
+      "[hibernate.default_schema]": FLYWAY_APP
+  flyway:
+    locations: classpath:db/migration
+    url: ${spring.datasource.url}
+    user: FLYWAY_APP
+    password: ${FLYWAY_APP_PASSWORD}
+    create-schemas: false
+    validate-on-migrate: true
+    baseline-on-migrate: false
+    clean-disabled: true
   mvc:
     problemdetails:
       enabled: true

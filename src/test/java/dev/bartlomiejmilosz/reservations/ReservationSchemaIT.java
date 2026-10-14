@@ -16,22 +16,48 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.oracle.OracleContainer;
+import org.testcontainers.utility.MountableFile;
 
 @SpringBootTest
 @Testcontainers
 class ReservationSchemaIT {
+  private static final String RUNTIME_PASSWORD = "runtimeTestPassword";
+
   @Container
   static final OracleContainer oracle =
-      new OracleContainer("gvenzl/oracle-free:23.26.4-slim-faststart");
+      new OracleContainer("gvenzl/oracle-free:23.26.4-slim-faststart")
+          .withUsername("FLYWAY_APP")
+          .withPassword("migrationTestPassword")
+          .withEnv("SPRING_APP_PASSWORD", RUNTIME_PASSWORD)
+          .withCopyFileToContainer(
+              MountableFile.forHostPath("scripts/create-runtime-user.sh", 0755),
+              "/container-entrypoint-initdb.d/create-runtime-user.sh");
 
   @DynamicPropertySource
   static void configureOracle(DynamicPropertyRegistry properties) {
     properties.add("spring.datasource.url", oracle::getJdbcUrl);
-    properties.add("spring.datasource.username", oracle::getUsername);
-    properties.add("spring.datasource.password", oracle::getPassword);
+    properties.add("spring.datasource.password", () -> RUNTIME_PASSWORD);
+    properties.add("spring.flyway.password", oracle::getPassword);
   }
 
   @Autowired DataSource dataSource;
+
+  @Test
+  void runtimeUserAccessesTheOwnerSchemaWithLimitedPrivileges() {
+    var sql = new JdbcTemplate(dataSource);
+    assertThat(sql.queryForObject("SELECT USER FROM DUAL", String.class)).isEqualTo("SPRING_APP");
+    assertThat(
+            sql.queryForObject(
+                "SELECT SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') FROM DUAL", String.class))
+        .isEqualTo("FLYWAY_APP");
+    assertThat(sql.queryForList("SELECT PRIVILEGE FROM SESSION_PRIVS", String.class))
+        .containsExactly("CREATE SESSION");
+    assertThat(
+            sql.queryForObject(
+                "SELECT COUNT(*) FROM ALL_TAB_PRIVS WHERE GRANTEE = USER AND LOWER(TABLE_NAME) = 'flyway_schema_history'",
+                Integer.class))
+        .isZero();
+  }
 
   @Test
   void onlyOneConcurrentClaimSucceedsUntilTheSeatIsReleased() throws Exception {
