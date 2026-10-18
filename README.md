@@ -25,7 +25,13 @@ The response lists Friday Boxing Night and Saturday Boxing Night. Seat A-12 is r
 
 Use JDK 25. `make run` starts Oracle in Docker and runs Spring Boot with the Maven Wrapper on the host. To use your IDE, run `make db`, stop the Compose app if it is running, then launch `ReservationApplication` with this directory as the working directory.
 
-`make init` generates a private, Git-ignored `.env` from `.env.example`. The local startup targets call it automatically. Keep the file with the database volume: Oracle uses its initial passwords when creating the database. The app connects as `seat_app`. Both published ports bind to loopback. To avoid a port conflict, edit `APP_PORT` or `DB_PORT` in `.env` before starting. In SQL Developer use host `127.0.0.1`, the configured database port (default `1521`), service `FREEPDB1`, and the app credentials. `make sql` opens SQL*Plus in the database container.
+`make init` generates a private, Git-ignored `.env` with separate random passwords. The local startup targets call it automatically. Keep the file with the database volume. Oracle sets the passwords when it initializes the volume. `ORACLE_PASSWORD` sets the initial password for Oracle's administrative accounts `SYS` and `SYSTEM`.
+
+Flyway connects as `FLYWAY_APP` using `FLYWAY_APP_PASSWORD`. This user owns the eight application tables and the Flyway history table. Spring connects as `SPRING_APP` using `SPRING_APP_PASSWORD`. Migration V2 grants it read and write access to the eight application tables. An Oracle logon trigger sets its current schema to `FLYWAY_APP`, so queries such as `SELECT * FROM EVENTS` resolve to the owner's tables. When a later migration adds a table the app needs, include its grants in that migration.
+
+Both published ports bind to loopback. To avoid a port conflict, edit `APP_PORT` or `DB_PORT` in `.env` before starting. In SQL Developer use host `127.0.0.1`, the configured database port (default `1521`), service `FREEPDB1`, and the `SPRING_APP` credentials. `make sql` opens SQL*Plus as the same user.
+
+If you already initialized a volume with these two application accounts, rename the old keys in `.env` and preserve their values. Replace `DB_PASSWORD` with `SPRING_APP_PASSWORD`, `FLYWAY_PASSWORD` with `FLYWAY_APP_PASSWORD`, and `ORACLE_ADMIN_PASSWORD` with `ORACLE_PASSWORD`. The uppercase SQL in V1 and V2 has new checksums. For a database initialized with the earlier casing of the same scripts, verify that the applied scripts differ only in casing before running a one-time Flyway [repair](https://documentation.red-gate.com/flyway/reference/commands/repair) on that database.
 
 ## Database model
 
@@ -41,17 +47,17 @@ Use JDK 25. `make run` starts Oracle in Docker and runs Spring Boot with the Mav
 Try this availability query in `make sql` after loading the demo:
 
 ```sql
-SELECT e.name, s.row_label, s.seat_number
-FROM event_seats es
-JOIN events e ON e.id = es.event_id
-JOIN seats s ON s.id = es.seat_id
+SELECT E.NAME, S.ROW_LABEL, S.SEAT_NUMBER
+FROM EVENT_SEATS ES
+JOIN EVENTS E ON E.ID = ES.EVENT_ID
+JOIN SEATS S ON S.ID = ES.SEAT_ID
 WHERE NOT EXISTS (
-    SELECT 1 FROM reservation_items ri
-    WHERE ri.event_id = es.event_id
-      AND ri.seat_id = es.seat_id
-      AND ri.released_at IS NULL
+    SELECT 1 FROM RESERVATION_ITEMS RI
+    WHERE RI.EVENT_ID = ES.EVENT_ID
+      AND RI.SEAT_ID = ES.SEAT_ID
+      AND RI.RELEASED_AT IS NULL
 )
-ORDER BY e.starts_at, s.row_label, s.seat_number;
+ORDER BY E.STARTS_AT, S.ROW_LABEL, S.SEAT_NUMBER;
 ```
 
 ## Next features to implement
@@ -62,12 +68,12 @@ ORDER BY e.starts_at, s.row_label, s.seat_number;
 
 ## Tests and Git
 
-| Command                     | Purpose                                                                             |
-| --------------------------- | ----------------------------------------------------------------------------------- |
-| `make`                    | List all local commands                                                             |
-| `make fmt`                | Apply Google Java Format through Spotless                                           |
-| `make test`               | Run the JUnit/Mockito MVC test on the host                                          |
-| `make verify`             | Check formatting, run unit tests, build the JAR and run the Oracle integration test |
+| Command                 | Purpose                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| `make`                  | List all local commands                                                             |
+| `make fmt`              | Apply Google Java Format through Spotless                                           |
+| `make test`             | Run the JUnit/Mockito MVC test on the host                                          |
+| `make verify`           | Check formatting, run unit tests, build the JAR and run the Oracle integration test |
 | `make up` / `make down` | Start / stop the full local stack                                                   |
 
 `make verify` requires Docker and JDK 25. Testcontainers starts its own Oracle Free database, applies Flyway and exercises competing inserts from separate connections, independent events and rebooking after release. GitHub Actions runs Maven verification and builds the local image on pushes and pull requests.
