@@ -24,6 +24,7 @@ class ReservationSchemaIT {
   private static final String RUNTIME_PASSWORD = "runtimeTestPassword";
 
   @Container
+  @SuppressWarnings("resource") // Testcontainers stops this shared container after the last test.
   static final OracleContainer oracle =
       new OracleContainer("gvenzl/oracle-free:23.26.4-slim-faststart")
           .withUsername("FLYWAY_APP")
