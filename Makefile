@@ -25,7 +25,7 @@ run: db ## Run the API with Maven on the host
 sql: db ## Open SQL*Plus as the application user
 	docker compose exec db sh -c 'exec sqlplus -L "SPRING_APP/$$SPRING_APP_PASSWORD@//localhost:1521/FREEPDB1"'
 
-demo: db ## Load two example events once after the first application start
+demo: db ## Load the boxing demo once after the first application start
 	docker compose exec -T db sh -c 'exec sqlplus -s -L "SPRING_APP/$$SPRING_APP_PASSWORD@//localhost:1521/FREEPDB1"' < demo/boxing-night.sql
 
 logs: .env ## Follow application logs

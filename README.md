@@ -1,6 +1,6 @@
 # Event Seat Reservation API
 
-A local Java 25 starter for booking numbered seats at events. The included endpoint lists events from Oracle. The schema and tests establish the booking rules for the reservation endpoints you will implement. The example data uses two boxing nights in the same arena.
+A local Java 25 starter for booking numbered seats at events. The included endpoint lists events from Oracle. The schema and tests establish the booking rules for the reservation endpoints you will implement. The demo uses six historic boxing bouts at five arenas.
 
 ## Start locally
 
@@ -19,7 +19,9 @@ make demo
 curl http://127.0.0.1:8080/api/events
 ```
 
-The response lists Friday Boxing Night and Saturday Boxing Night. Seat A-12 is reserved on Friday and available on Saturday. `make down` stops the stack and preserves the data.
+The response lists six title bouts, including Mayweather vs. Pacquiao, Inoue vs. Nery and Fury vs. Usyk. The fight dates and venues are historical. The start times, seat assignments and reservations are fictional, with boxer names used as sample customers.
+
+At Kingdom Arena, ringside seat A-12 is reserved for Fury vs. Usyk and available after release for Beterbiev vs. Bivol II. At the MGM Grand Garden Arena, ringside seat A-12 was released and rebooked together with A-13 for Mayweather vs. Pacquiao. `make down` stops the stack and preserves the data.
 
 ### Develop on the host
 
