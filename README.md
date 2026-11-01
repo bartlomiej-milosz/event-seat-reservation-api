@@ -10,7 +10,7 @@ Install Docker with Compose v2, Make and OpenSSL. From the repository root:
 make up
 ```
 
-Open [Swagger UI](http://127.0.0.1:8080/swagger-ui.html) after the application starts. Oracle can take a moment on the first run. Use `make logs` to follow startup. Flyway creates the schema and Hibernate validates the mapped entities. Try `GET /api/events` to see an empty list.
+Open [Swagger UI](http://127.0.0.1:8080/docs) after the application starts. Oracle can take a moment on the first run. Use `make logs` to follow startup. Flyway creates the schema and Hibernate validates the mapped entities. Try `GET /api/events` to see an empty list.
 
 Load the optional demo once per database, after the first application startup:
 
@@ -39,7 +39,7 @@ If you already initialized a volume with these two application accounts, rename 
 
 ![Oracle database diagram showing the eight tables and their relationships for event seat reservations](schema/redgate_schema.svg)
 
-[Oracle migration](src/main/resources/db/migration/V1__create_reservation_schema.sql) · [Redgate model import template](schema/redgate_sql_template.sql) · [Optional demo data](demo/boxing-night.sql)
+[Oracle migration](src/main/resources/db/migration/V1__create_reservation_schema.sql) · [Optional demo data](demo/boxing-night.sql)
 
 - A physical seat belongs to a sector. An event seat is identified by `(event_id, seat_id)`. Composite foreign keys ensure that a seat offered for an event belongs to its venue and that every reservation item belongs to the reservation's event.
 - An item with `released_at IS NULL` holds the seat. An Oracle function-based unique index allows only one such item per event seat, including concurrent inserts. Released items stay in the history. Availability is derived from these rows.
