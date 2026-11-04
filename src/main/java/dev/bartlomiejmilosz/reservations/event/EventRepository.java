@@ -8,9 +8,9 @@ interface EventRepository extends Repository<Event, Long> {
   @Query(
       value =
           """
-          SELECT ID, VENUE_ID, NAME, STARTS_AT
-          FROM EVENTS
-          ORDER BY STARTS_AT ASC, ID ASC
+          SELECT id, venue_id, name, starts_at
+          FROM events
+          ORDER BY starts_at ASC, id ASC
           """,
       nativeQuery = true)
   List<Event> findAllEvents();

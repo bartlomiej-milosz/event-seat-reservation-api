@@ -29,11 +29,11 @@ Use JDK 25. `make run` starts Oracle in Docker and runs Spring Boot with the Mav
 
 `make init` generates a private, Git-ignored `.env` with separate random passwords. The local startup targets call it automatically. Keep the file with the database volume. Oracle sets the passwords when it initializes the volume. `ORACLE_PASSWORD` sets the initial password for Oracle's administrative accounts `SYS` and `SYSTEM`.
 
-Flyway connects as `FLYWAY_APP` using `FLYWAY_APP_PASSWORD`. This user owns the eight application tables and the Flyway history table. Spring connects as `SPRING_APP` using `SPRING_APP_PASSWORD`. Migration V2 grants it read and write access to the eight application tables. An Oracle logon trigger sets its current schema to `FLYWAY_APP`, so queries such as `SELECT * FROM EVENTS` resolve to the owner's tables. When a later migration adds a table the app needs, include its grants in that migration.
+Flyway connects as `FLYWAY_APP` using `FLYWAY_APP_PASSWORD`. This user owns the eight application tables and the Flyway history table. Spring connects as `SPRING_APP` using `SPRING_APP_PASSWORD`. Migration V2 grants it read and write access to the eight application tables. An Oracle logon trigger sets its current schema to `FLYWAY_APP`, so queries such as `SELECT * FROM events` resolve to the owner's tables. When a later migration adds a table the app needs, include its grants in that migration.
 
 Both published ports bind to loopback. To avoid a port conflict, edit `APP_PORT` or `DB_PORT` in `.env` before starting. In SQL Developer use host `127.0.0.1`, the configured database port (default `1521`), service `FREEPDB1`, and the `SPRING_APP` credentials. `make sql` opens SQL*Plus as the same user.
 
-If you already initialized a volume with these two application accounts, rename the old keys in `.env` and preserve their values. Replace `DB_PASSWORD` with `SPRING_APP_PASSWORD`, `FLYWAY_PASSWORD` with `FLYWAY_APP_PASSWORD`, and `ORACLE_ADMIN_PASSWORD` with `ORACLE_PASSWORD`. The uppercase SQL in V1 and V2 has new checksums. For a database initialized with the earlier casing of the same scripts, verify that the applied scripts differ only in casing before running a one-time Flyway [repair](https://documentation.red-gate.com/flyway/reference/commands/repair) on that database.
+If you already initialized a volume with these two application accounts, rename the old keys in `.env` and preserve their values. Replace `DB_PASSWORD` with `SPRING_APP_PASSWORD`, `FLYWAY_PASSWORD` with `FLYWAY_APP_PASSWORD`, and `ORACLE_ADMIN_PASSWORD` with `ORACLE_PASSWORD`. Editing an applied migration changes its checksum, including when you only change identifier casing. Use a new versioned migration for schema changes. A one-time Flyway [repair](https://documentation.red-gate.com/flyway/reference/commands/repair) is appropriate for a formatting-only edit after you verify that the applied script and the current script describe the same schema.
 
 ## Database model
 
@@ -49,17 +49,17 @@ If you already initialized a volume with these two application accounts, rename 
 Try this availability query in `make sql` after loading the demo:
 
 ```sql
-SELECT E.NAME, S.ROW_LABEL, S.SEAT_NUMBER
-FROM EVENT_SEATS ES
-JOIN EVENTS E ON E.ID = ES.EVENT_ID
-JOIN SEATS S ON S.ID = ES.SEAT_ID
+SELECT e.name, s.row_label, s.seat_number
+FROM event_seats es
+JOIN events e ON e.id = es.event_id
+JOIN seats s ON s.id = es.seat_id
 WHERE NOT EXISTS (
-    SELECT 1 FROM RESERVATION_ITEMS RI
-    WHERE RI.EVENT_ID = ES.EVENT_ID
-      AND RI.SEAT_ID = ES.SEAT_ID
-      AND RI.RELEASED_AT IS NULL
+    SELECT 1 FROM reservation_items ri
+    WHERE ri.event_id = es.event_id
+      AND ri.seat_id = es.seat_id
+      AND ri.released_at IS NULL
 )
-ORDER BY E.STARTS_AT, S.ROW_LABEL, S.SEAT_NUMBER;
+ORDER BY e.starts_at, s.row_label, s.seat_number;
 ```
 
 ## Next features to implement
