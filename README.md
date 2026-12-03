@@ -39,13 +39,13 @@ If you already initialized a volume with these two application accounts, rename 
 
 Use Swagger UI to send these requests in order. Replace `{venueId}` and `{eventId}` with the IDs returned by the corresponding POSTs. Choose a future start time with a UTC offset.
 
-| Method | Path | Example request body |
-| --- | --- | --- |
-| POST | `/api/venues` | `{"name":"Boxing Arena","city":"Warsaw"}` |
-| POST | `/api/venues/{venueId}/sectors` | `{"code":"FLOOR"}` |
-| POST | `/api/venues/{venueId}/seats` | `{"sectorCode":"FLOOR","rowLabel":"A","seatNumber":12}` |
-| POST | `/api/events` | `{"venueId":1,"name":"Boxing night","startsAt":"2030-06-15T20:00:00+02:00"}` (use your venue ID) |
-| GET | `/api/events/{eventId}/seats` | |
+| Method | Path                            | Example request body                                                                             |
+| ------ | ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| POST   | `/api/venues`                   | `{"name":"Boxing Arena","city":"Warsaw"}`                                                        |
+| POST   | `/api/venues/{venueId}/sectors` | `{"code":"FLOOR"}`                                                                               |
+| POST   | `/api/venues/{venueId}/seats`   | `{"sectorCode":"FLOOR","rowLabel":"A","seatNumber":12}`                                          |
+| POST   | `/api/events`                   | `{"venueId":1,"name":"Boxing night","startsAt":"2030-06-15T20:00:00+02:00"}` (use your venue ID) |
+| GET    | `/api/events/{eventId}/seats`   |                                                                                                  |
 
 Each POST returns the created resource with status 201. Each of the four collection paths also supports GET. The venue seat list shows the physical layout. The event seat list shows assigned seats that have no active reservation item for that event.
 
@@ -84,20 +84,19 @@ WHERE NOT EXISTS (
 ORDER BY e.starts_at, s.row_label, s.seat_number;
 ```
 
-## Next features to implement
+## Scope
 
-1. `POST /api/events/{id}/reservations` — accept a customer ID and a non-empty list of distinct seat IDs. Roll back the whole booking on a conflict. Translate the active-seat uniqueness violation into HTTP 409. Test two concurrent HTTP requests and a multi-seat booking with one unavailable seat.
-2. `DELETE /api/reservations/{id}` — release the items, retain history, and make repeat cancellation safe. Check that the same physical seat at another event remains unaffected.
+The HTTP API covers venues, sectors, seats, events and seat availability. Booking rules are enforced by the Oracle schema and covered by integration tests. The API does not expose endpoints for creating or cancelling reservations.
 
 ## Tests and Git
 
-| Command                 | Purpose                                                                             |
-| ----------------------- | ----------------------------------------------------------------------------------- |
-| `make`                  | List all local commands                                                             |
-| `make fmt`              | Apply Google Java Format through Spotless                                           |
-| `make test`             | Run JUnit service and MockMvc tests without Docker                                          |
+| Command                 | Purpose                                                             |
+| ----------------------- | ------------------------------------------------------------------- |
+| `make`                  | List all local commands                                             |
+| `make fmt`              | Apply Google Java Format through Spotless                           |
+| `make test`             | Run JUnit service and MockMvc tests without Docker                  |
 | `make verify`           | Check formatting, build the JAR, run all tests and enforce coverage |
-| `make up` / `make down` | Start / stop the full local stack                                                   |
+| `make up` / `make down` | Start / stop the full local stack                                   |
 
 `make verify` requires Docker and JDK 25. Testcontainers starts isolated Oracle Free databases and applies Flyway. The integration suites cover the HTTP catalog workflow and the database booking rules, including concurrent writes. JaCoCo combines unit and integration test coverage for the catalog and its persistence helpers. Verification requires at least 90% line coverage and 80% branch coverage. Open `target/site/jacoco/index.html` for the report. GitHub Actions runs Maven verification and builds the local image on pushes and pull requests.
 
