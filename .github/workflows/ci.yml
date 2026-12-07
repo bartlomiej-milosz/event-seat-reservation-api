@@ -10,7 +10,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -22,8 +22,35 @@ jobs:
           cache: maven
       - name: Check formatting and run tests
         run: ./mvnw -B -ntp verify
-      - name: Validate Compose and build the local image
+      - name: Validate local Compose and build the application image
         run: |
           ./scripts/init-env.sh
           docker compose config --quiet
-          docker compose build app
+          docker build --tag event-seat-reservation-api:demo .
+      - name: Scan the application image with Trivy
+        shell: bash
+        run: |
+          deploy/scan-image event-seat-reservation-api:demo | tee "$RUNNER_TEMP/trivy.txt"
+          {
+            printf '## Trivy image scan (HIGH and CRITICAL)\n\n```text\n'
+            cat "$RUNNER_TEMP/trivy.txt"
+            printf '\n```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify the deployment
+        run: |
+          cp deploy/.env.example deploy/.env
+          deploy/ops init
+          deploy/ops compose --profile maintenance config --quiet
+          deploy/ops up
+          deploy/ops seed
+          deploy/ops ca > "$RUNNER_TEMP/event-seat-root.pem"
+          SMOKE_EVENT_ID=-1 deploy/smoke https://localhost:8443 "$RUNNER_TEMP/event-seat-root.pem"
+          deploy/ops grants
+      - name: Show deployment logs on failure
+        if: failure()
+        run: |
+          if [ -f deploy/.env ]; then deploy/ops compose logs --tail=80; fi
+      - name: Remove the deployment test stack
+        if: always()
+        run: |
+          if [ -f deploy/.env ]; then deploy/ops compose down -v; fi

@@ -12,7 +12,11 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp -Dmaven.test.skip=true pa
 
 # Runtime stage: keep only the JRE and the already-built application JAR.
 FROM eclipse-temurin:25-jre-noble
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+# Apply available Ubuntu fixes to packages inherited from the runtime base.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # Copy the JAR from the build stage; Maven, the JDK and source code stay out of the final image.
 COPY --from=build /workspace/target/*.jar app.jar
