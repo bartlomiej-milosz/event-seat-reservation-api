@@ -8,6 +8,7 @@ trap 'rm -rf -- "$scan_dir"' EXIT
 trap 'exit 1' HUP INT TERM
 
 docker image save -o "$scan_dir/image.tar" "$image"
-docker run --rm --cap-drop ALL --security-opt no-new-privileges \
-  -v "$scan_dir:/scan:ro" "$trivy_image" image --input /scan/image.tar \
+# The temporary archive is private to the user running this script.
+docker run --rm --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+  -v "$scan_dir:/scan:ro" "$trivy_image" image --cache-dir /tmp/trivy-cache --input /scan/image.tar \
   --scanners vuln --severity "${TRIVY_SEVERITY:-HIGH,CRITICAL}" --format table --exit-code 0 --timeout 5m

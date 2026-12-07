@@ -80,7 +80,7 @@ EXIT SUCCESS
 SQL
     } | sqlplus -s -L /nolog
     ;;
-  export|prepare-import|import)
+  export | prepare-import | import)
     dump=${2:?Missing dump filename}
     case "$dump" in
       *[!a-z0-9.]*) exit 2 ;;
@@ -90,10 +90,13 @@ SQL
         prepare_directory
         scn=$(snapshot_scn)
         case "$scn" in
-          ''|*[!0-9]*) printf 'Could not read the Oracle snapshot SCN.\n' >&2; exit 1 ;;
+          '' | *[!0-9]*)
+            printf 'Could not read the Oracle snapshot SCN.\n' >&2
+            exit 1
+            ;;
         esac
         data_pump expdp "directory=EVENT_SEAT_TRANSFER" "schemas=FLYWAY_APP" \
-            "dumpfile=$dump" "logfile=$dump.log" "flashback_scn=$scn"
+          "dumpfile=$dump" "logfile=$dump.log" "flashback_scn=$scn"
         ;;
       prepare-import)
         owner_sql <<'SQL'
@@ -114,7 +117,7 @@ SQL
       import)
         # Data Pump's identity adjustment fails for fixtures containing only negative IDs.
         data_pump impdp "directory=EVENT_SEAT_TRANSFER" "schemas=FLYWAY_APP" \
-            "dumpfile=$dump" "logfile=$dump.log" 'exclude=IDENTITY_COLUMN'
+          "dumpfile=$dump" "logfile=$dump.log" 'exclude=IDENTITY_COLUMN'
         owner_sql <<'SQL'
 DECLARE
   table_ref VARCHAR2(261);

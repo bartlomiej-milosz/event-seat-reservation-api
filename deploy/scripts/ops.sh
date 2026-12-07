@@ -18,7 +18,10 @@ init_secrets() {
     done
   fi
   for name in oracle-admin oracle-owner oracle-runtime; do
-    test -s "$secret_dir/$name" || { printf 'Missing secret: %s\n' "$secret_dir/$name" >&2; exit 1; }
+    test -s "$secret_dir/$name" || {
+      printf 'Missing secret: %s\n' "$secret_dir/$name" >&2
+      exit 1
+    }
   done
 }
 
@@ -59,7 +62,10 @@ case "${1:-}" in
     ;;
   backup)
     dest=${2:?Usage: deploy/scripts/ops.sh backup PATH_TO_NEW_DUMP}
-    test ! -e "$dest" || { printf 'Backup already exists: %s\n' "$dest" >&2; exit 1; }
+    test ! -e "$dest" || {
+      printf 'Backup already exists: %s\n' "$dest" >&2
+      exit 1
+    }
     temp=$(mktemp "$(dirname -- "$dest")/.oracle-export.XXXXXXXX")
     dump=$(openssl rand -hex 12).dmp
     trap transfer_cleanup EXIT

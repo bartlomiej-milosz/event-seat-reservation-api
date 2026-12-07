@@ -4,7 +4,11 @@ set -eu
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 url=${1:?Usage: deploy/scripts/smoke.sh HTTPS_URL [CA_CERT]}
 ca=${2:-}
-case "$url" in https://*) ;; *) printf 'Use an HTTPS URL.\n' >&2; exit 2 ;; esac
+case "$url" in https://*) ;; *)
+  printf 'Use an HTTPS URL.\n' >&2
+  exit 2
+  ;;
+esac
 
 request() {
   if [ -n "$ca" ]; then set -- --cacert "$ca" "$@"; fi
@@ -34,7 +38,10 @@ expect 404 "$url/v3/api-docs"
 
 for path in /docs /v3/api-docs; do
   status=$("$script_dir/ops.sh" compose exec -T app curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$path")
-  test "$status" = 404 || { printf 'Spring returned HTTP %s for %s\n' "$status" "$path" >&2; exit 1; }
+  test "$status" = 404 || {
+    printf 'Spring returned HTTP %s for %s\n' "$status" "$path" >&2
+    exit 1
+  }
 done
 for service_port in 'app 8080' 'db 1521'; do
   service=${service_port% *}
