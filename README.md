@@ -2,6 +2,10 @@
 
 A Java 25 and Oracle API for setting up venues, creating events and listing available numbered seats. The demo uses six historic boxing bouts at five arenas.
 
+## Deployment
+
+The [Linux deployment guide](deploy/README.md) covers the HTTPS catalog, separate Oracle credentials, image scanning, backups and recovery.
+
 ## Start locally
 
 Install Docker with Compose v2, Make and OpenSSL. From the repository root:
@@ -98,6 +102,6 @@ The HTTP API covers venues, sectors, seats, events and seat availability. Bookin
 | `make verify`           | Check formatting, build the JAR, run all tests and enforce coverage |
 | `make up` / `make down` | Start / stop the full local stack                                   |
 
-`make verify` requires Docker and JDK 25. Testcontainers starts isolated Oracle Free databases and applies Flyway. The integration suites cover the HTTP catalog workflow and the database booking rules, including concurrent writes. JaCoCo combines unit and integration test coverage for the catalog and its persistence helpers. Verification requires at least 90% line coverage and 80% branch coverage. Open `target/site/jacoco/index.html` for the report. GitHub Actions runs Maven verification and builds the local image on pushes and pull requests.
+`make verify` requires Docker and JDK 25. Testcontainers starts isolated Oracle Free databases and applies Flyway. The integration suites cover the HTTP catalog workflow and the database booking rules, including concurrent writes. JaCoCo combines unit and integration test coverage for the catalog and its persistence helpers. Verification requires at least 90% line coverage and 80% branch coverage. Open `target/site/jacoco/index.html` for the report. GitHub Actions runs Maven verification, scans the application image with Trivy and checks the HTTPS deployment on pushes and pull requests.
 
 Use Conventional Commits with an English imperative subject, for example `feat: list available event seats`, `test: cover concurrent reservation requests`, or `fix: release all seats when cancelling a reservation`.
