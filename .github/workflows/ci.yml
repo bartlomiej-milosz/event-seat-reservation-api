@@ -30,7 +30,7 @@ jobs:
       - name: Scan the application image with Trivy
         shell: bash
         run: |
-          deploy/scan-image event-seat-reservation-api:demo | tee "$RUNNER_TEMP/trivy.txt"
+          deploy/scripts/scan-image.sh event-seat-reservation-api:demo | tee "$RUNNER_TEMP/trivy.txt"
           {
             printf '## Trivy image scan (HIGH and CRITICAL)\n\n```text\n'
             cat "$RUNNER_TEMP/trivy.txt"
@@ -39,18 +39,18 @@ jobs:
       - name: Verify the deployment
         run: |
           cp deploy/.env.example deploy/.env
-          deploy/ops init
-          deploy/ops compose --profile maintenance config --quiet
-          deploy/ops up
-          deploy/ops seed
-          deploy/ops ca > "$RUNNER_TEMP/event-seat-root.pem"
-          SMOKE_EVENT_ID=-1 deploy/smoke https://localhost:8443 "$RUNNER_TEMP/event-seat-root.pem"
-          deploy/ops grants
+          deploy/scripts/ops.sh init
+          deploy/scripts/ops.sh compose --profile maintenance config --quiet
+          deploy/scripts/ops.sh up
+          deploy/scripts/ops.sh seed
+          deploy/scripts/ops.sh ca > "$RUNNER_TEMP/event-seat-root.pem"
+          SMOKE_EVENT_ID=-1 deploy/scripts/smoke.sh https://localhost:8443 "$RUNNER_TEMP/event-seat-root.pem"
+          deploy/scripts/ops.sh grants
       - name: Show deployment logs on failure
         if: failure()
         run: |
-          if [ -f deploy/.env ]; then deploy/ops compose logs --tail=80; fi
+          if [ -f deploy/.env ]; then deploy/scripts/ops.sh compose logs --tail=80; fi
       - name: Remove the deployment test stack
         if: always()
         run: |
-          if [ -f deploy/.env ]; then deploy/ops compose down -v; fi
+          if [ -f deploy/.env ]; then deploy/scripts/ops.sh compose down -v; fi

@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
-url=${1:?Usage: deploy/smoke HTTPS_URL [CA_CERT]}
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+url=${1:?Usage: deploy/scripts/smoke.sh HTTPS_URL [CA_CERT]}
 ca=${2:-}
 case "$url" in https://*) ;; *) printf 'Use an HTTPS URL.\n' >&2; exit 2 ;; esac
 
@@ -33,14 +33,14 @@ expect 404 "$url/docs"
 expect 404 "$url/v3/api-docs"
 
 for path in /docs /v3/api-docs; do
-  status=$("$root/ops" compose exec -T app curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$path")
+  status=$("$script_dir/ops.sh" compose exec -T app curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$path")
   test "$status" = 404 || { printf 'Spring returned HTTP %s for %s\n' "$status" "$path" >&2; exit 1; }
 done
 for service_port in 'app 8080' 'db 1521'; do
   service=${service_port% *}
   port=${service_port#* }
-  test -n "$("$root/ops" compose ps --status running -q "$service")"
-  if "$root/ops" compose port "$service" "$port" 2>/dev/null | grep -q .; then
+  test -n "$("$script_dir/ops.sh" compose ps --status running -q "$service")"
+  if "$script_dir/ops.sh" compose port "$service" "$port" 2>/dev/null | grep -q .; then
     printf 'Unexpected host port for %s\n' "$service" >&2
     exit 1
   fi

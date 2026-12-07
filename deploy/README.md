@@ -23,28 +23,28 @@ cp deploy/.env.example deploy/.env
 Set `APP_IMAGE` in `deploy/.env` to the tag you built, or to a registry image by digest. Keep the migration SQL in the checkout at the same release as the application image. The defaults bind Caddy to `127.0.0.1:8443` and issue a certificate for `localhost` using a local CA.
 
 ```sh
-deploy/ops init
-deploy/ops up
+deploy/scripts/ops.sh init
+deploy/scripts/ops.sh up
 root_ca=$(mktemp)
-deploy/ops ca > "$root_ca"
-deploy/smoke https://localhost:8443 "$root_ca"
-deploy/ops grants
+deploy/scripts/ops.sh ca > "$root_ca"
+deploy/scripts/smoke.sh https://localhost:8443 "$root_ca"
+deploy/scripts/ops.sh grants
 ```
 
 Keep the CA certificate in a trusted location outside the checkout after the check. For access from your workstation, forward the port through your SSH session with `ssh -L 8443:127.0.0.1:8443 operator@vm`. Verify the forwarded endpoint against the exported Caddy CA. For a public read-only demo, set `HTTPS_BIND` to the intended interface, `HTTPS_PORT=443`, `SITE_ADDRESS=https://your-domain.example` and `TLS_ISSUER=acme`. Configure DNS and inbound TCP/443 at the VM or provider firewall before starting Caddy. Use the system trust store for the public certificate. [Caddy HTTPS](https://caddyserver.com/docs/automatic-https)
 
 Published Docker ports have their own packet-filtering rules. Keep the API and Oracle unpublished, and enforce any restriction on the public proxy at the provider or upstream firewall. The default loopback binding is suitable for private access. [Docker packet filtering](https://docs.docker.com/engine/network/packet-filtering-firewalls/)
 
-`deploy/ops init` generates three files in `deploy/.secrets/`. The parent directory is host-owner-only and the files are readable by the assigned container users. Each service mounts only its assigned credentials. Oracle initializes the passwords on first use of its volume. Preserve the files with the database, and change the corresponding Oracle accounts when rotating passwords. Back up the credentials securely and separately from the dump.
+`deploy/scripts/ops.sh init` generates three files in `deploy/.secrets/`. The parent directory is host-owner-only and the files are readable by the assigned container users. Each service mounts only its assigned credentials. Oracle initializes the passwords on first use of its volume. Preserve the files with the database, and change the corresponding Oracle accounts when rotating passwords. Back up the credentials securely and separately from the dump.
 
-Use `deploy/ops seed` once on a fresh demo database after `up`. This loads the sample data as the schema owner. `deploy/ops compose down` stops the stack and keeps its volumes.
+Use `deploy/scripts/ops.sh seed` once on a fresh demo database after `up`. This loads the sample data as the schema owner. `deploy/scripts/ops.sh compose down` stops the stack and keeps its volumes.
 
 ## Release and rollback
 
 1. Record the current image tag or digest and keep it available. Export the schema before changing it.
-2. Build or pull the new image, select it in `deploy/.env`, and run `deploy/ops up`. Flyway validates the existing history and applies pending migrations before the API is replaced.
-3. Run `deploy/smoke` with the deployment URL and its CA if needed. Run `deploy/ops grants` and check `deploy/ops compose logs --tail=80 app proxy`.
-4. To revert the API to a schema-compatible image, put the previous image in `deploy/.env`, run `deploy/ops rollback`, then repeat the checks. The command replaces the API container and leaves Oracle data and migration history in place. Plan a forward migration or a separate restore when an older release requires an incompatible schema.
+2. Build or pull the new image, select it in `deploy/.env`, and run `deploy/scripts/ops.sh up`. Flyway validates the existing history and applies pending migrations before the API is replaced.
+3. Run `deploy/scripts/smoke.sh` with the deployment URL and its CA if needed. Run `deploy/scripts/ops.sh grants` and check `deploy/scripts/ops.sh compose logs --tail=80 app proxy`.
+4. To revert the API to a schema-compatible image, put the previous image in `deploy/.env`, run `deploy/scripts/ops.sh rollback`, then repeat the checks. The command replaces the API container and leaves Oracle data and migration history in place. Plan a forward migration or a separate restore when an older release requires an incompatible schema.
 
 The deployment uses Flyway's shared V1 and V2 migrations plus a deployment-only V3. V3 reserves that number across both locations. Number the next shared migration V4 or later. If a feature needs additional grants in deployment, include them in a new versioned migration.
 
@@ -54,7 +54,7 @@ Keep exports outside the live volume and copy them to separate encrypted storage
 
 ```sh
 install -d -m 700 deploy/backups
-deploy/ops backup deploy/backups/catalog.dmp
+deploy/scripts/ops.sh backup deploy/backups/catalog.dmp
 sha256sum deploy/backups/catalog.dmp
 ```
 
@@ -63,16 +63,16 @@ Use a new project and a free local port for the restore. The import checks that 
 ```sh
 export COMPOSE_PROJECT_NAME=event-seat-restore
 export HTTPS_PORT=18444
-time deploy/ops restore deploy/backups/catalog.dmp
-deploy/ops up
+time deploy/scripts/ops.sh restore deploy/backups/catalog.dmp
+deploy/scripts/ops.sh up
 restore_ca=$(mktemp)
-deploy/ops ca > "$restore_ca"
-deploy/smoke https://localhost:18444 "$restore_ca"
-deploy/ops grants
+deploy/scripts/ops.sh ca > "$restore_ca"
+deploy/scripts/smoke.sh https://localhost:18444 "$restore_ca"
+deploy/scripts/ops.sh grants
 curl --fail --cacert "$restore_ca" https://localhost:18444/api/events
 ```
 
-Compare the catalog and sample seat availability with the source instance. Record the elapsed import time and the time when the restored API started serving requests. Shut down the drill with `deploy/ops compose down`. Remove its volumes only after confirming the isolated project name and that its data is disposable.
+Compare the catalog and sample seat availability with the source instance. Record the elapsed import time and the time when the restored API started serving requests. Shut down the drill with `deploy/scripts/ops.sh compose down`. Remove its volumes only after confirming the isolated project name and that its data is disposable.
 
 ## Host access and MFA on Ubuntu
 
@@ -99,10 +99,10 @@ Keep an active admin session and VM console access while configuring authenticat
 
 To check the private HTTPS endpoint every minute on the VM, copy its public CA certificate to `/etc/ssl/certs/event-seat-root.pem` with mode `0644`. Copy [`host/event-seat-health.conf`](host/event-seat-health.conf) to `/etc/event-seat-health.conf`, adjust the URL and CA as needed, and install the two `event-seat-health.*` unit files in `/etc/systemd/system/`. Enable the timer with `sudo systemctl enable --now event-seat-health.timer`. A failing check produces a failed service and an error in the host journal. Review it with `systemctl status event-seat-health.service` and `journalctl -u event-seat-health.service`.
 
-In the isolated deployment, stop `app` with `deploy/ops compose stop app`, issue a normal HTTPS `GET /api/events`, and check the response and Caddy access log. Start the app with `deploy/ops compose up -d --wait app` and repeat the smoke check. For a rejected catalog write, send `POST /api/events` and look for `405` in the proxy's JSON log. Use `deploy/ops compose logs --since 10m proxy app db` and `journalctl -u ssh.service --since '10 minutes ago'` to collect the relevant records.
+In the isolated deployment, stop `app` with `deploy/scripts/ops.sh compose stop app`, issue a normal HTTPS `GET /api/events`, and check the response and Caddy access log. Start the app with `deploy/scripts/ops.sh compose up -d --wait app` and repeat the smoke check. For a rejected catalog write, send `POST /api/events` and look for `405` in the proxy's JSON log. Use `deploy/scripts/ops.sh compose logs --since 10m proxy app db` and `journalctl -u ssh.service --since '10 minutes ago'` to collect the relevant records.
 
 ## Review image findings
 
-Run `deploy/scan-image IMAGE` after building the release. GitHub Actions also reports HIGH and CRITICAL findings in its job summary. The scanner uses a pinned Trivy image and reads a saved copy of the application image. A failed scanner fails the step. Findings are reported for triage.
+Run `deploy/scripts/scan-image.sh IMAGE` after building the release. GitHub Actions also reports HIGH and CRITICAL findings in its job summary. The scanner uses a pinned Trivy image and reads a saved copy of the application image. A failed scanner fails the step. Findings are reported for triage.
 
 Record the scan date, image digest, component, finding ID, installed version and vendor fix status. If a fix applies, update the affected component, rebuild, and rerun the scan and smoke test. Use `docker build --pull --no-cache` when refreshing inherited Ubuntu packages and `TRIVY_SEVERITY=MEDIUM,HIGH,CRITICAL` to include medium-severity findings. Save the before/after result or document the reason for deferring the finding. [Trivy vulnerability scanning](https://trivy.dev/docs/latest/scanner/vulnerability/)

@@ -2,13 +2,13 @@
 set -eu
 umask 077
 
-root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+deploy_dir=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 compose() {
-  docker compose --env-file "${DEPLOY_ENV_FILE:-$root/.env}" -f "$root/compose.yaml" "$@"
+  docker compose --env-file "${DEPLOY_ENV_FILE:-$deploy_dir/.env}" -f "$deploy_dir/compose.yaml" "$@"
 }
 
 init_secrets() {
-  secret_dir=$root/.secrets
+  secret_dir=$deploy_dir/.secrets
   if [ ! -d "$secret_dir" ]; then
     mkdir -m 700 -- "$secret_dir"
     for name in oracle-admin oracle-owner oracle-runtime; do
@@ -41,7 +41,7 @@ case "${1:-}" in
     compose up -d --wait --no-deps app
     ;;
   seed)
-    compose exec -T db sh /ops/oracle.sh seed <"$root/../demo/boxing-night.sql"
+    compose exec -T db sh /ops/oracle.sh seed <"$deploy_dir/../demo/boxing-night.sql"
     ;;
   grants)
     compose exec -T db sh /ops/oracle.sh grants
@@ -58,7 +58,7 @@ case "${1:-}" in
     done
     ;;
   backup)
-    dest=${2:?Usage: deploy/ops backup PATH_TO_NEW_DUMP}
+    dest=${2:?Usage: deploy/scripts/ops.sh backup PATH_TO_NEW_DUMP}
     test ! -e "$dest" || { printf 'Backup already exists: %s\n' "$dest" >&2; exit 1; }
     temp=$(mktemp "$(dirname -- "$dest")/.oracle-export.XXXXXXXX")
     dump=$(openssl rand -hex 12).dmp
@@ -72,7 +72,7 @@ case "${1:-}" in
     printf 'Saved Oracle export to %s\n' "$dest"
     ;;
   restore)
-    src=${2:?Usage: deploy/ops restore PATH_TO_DUMP (use a new Compose project)}
+    src=${2:?Usage: deploy/scripts/ops.sh restore PATH_TO_DUMP (use a new Compose project)}
     test -s "$src"
     compose up -d --wait db
     temp=''
@@ -87,7 +87,7 @@ case "${1:-}" in
     compose "$@"
     ;;
   *)
-    printf 'Usage: deploy/ops {init|up|rollback|seed|grants|ca|backup FILE|restore FILE|compose ...}\n' >&2
+    printf 'Usage: deploy/scripts/ops.sh {init|up|rollback|seed|grants|ca|backup FILE|restore FILE|compose ...}\n' >&2
     exit 2
     ;;
 esac

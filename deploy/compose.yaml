@@ -19,7 +19,7 @@ services:
     volumes:
       - oracle-data:/opt/oracle/oradata
       - ../scripts/create-runtime-user.sh:/container-entrypoint-initdb.d/create-runtime-user.sh:ro
-      - ./oracle.sh:/ops/oracle.sh:ro
+      - ./scripts/oracle.sh:/ops/oracle.sh:ro
     networks: [database]
     healthcheck:
       test: [CMD, healthcheck.sh]
@@ -48,7 +48,7 @@ services:
     volumes:
       - ../src/main/resources/db/migration:/migrations/common:ro
       - ./migrations:/migrations/deploy:ro
-      - ./migrate.sh:/ops/migrate.sh:ro
+      - ./scripts/migrate.sh:/ops/migrate.sh:ro
     networks: [database]
     security_opt: [no-new-privileges:true]
     logging: *logging

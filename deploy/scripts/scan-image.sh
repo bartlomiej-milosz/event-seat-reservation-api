@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-image=${1:?Usage: deploy/scan-image IMAGE}
+image=${1:?Usage: deploy/scripts/scan-image.sh IMAGE}
 trivy_image=aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
 scan_dir=$(mktemp -d)
 trap 'rm -rf -- "$scan_dir"' EXIT
