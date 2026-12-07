@@ -1,0 +1,15 @@
+[Unit]
+Description=Check Event Seat Reservation API over HTTPS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/event-seat-health.conf
+ExecStart=/usr/bin/curl --fail --silent --show-error --max-time 10 --output /dev/null --cacert ${HEALTH_CA} ${HEALTH_URL}
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+StandardError=journal
+SyslogLevel=err

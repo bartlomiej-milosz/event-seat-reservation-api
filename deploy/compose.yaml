@@ -1,0 +1,117 @@
+name: event-seat-demo
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  db:
+    image: gvenzl/oracle-free:23.26.4-slim-faststart
+    restart: unless-stopped
+    environment:
+      ORACLE_PASSWORD_FILE: /run/secrets/oracle-admin
+      APP_USER: FLYWAY_APP
+      APP_USER_PASSWORD_FILE: /run/secrets/oracle-owner
+      SPRING_APP_PASSWORD_FILE: /run/secrets/oracle-runtime
+    secrets: [oracle-admin, oracle-owner, oracle-runtime]
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ../scripts/create-runtime-user.sh:/container-entrypoint-initdb.d/create-runtime-user.sh:ro
+      - ./oracle.sh:/ops/oracle.sh:ro
+    networks: [database]
+    healthcheck:
+      test: [CMD, healthcheck.sh]
+      interval: 5s
+      timeout: 5s
+      start_period: 2m
+      retries: 48
+    logging: *logging
+
+  migrate:
+    image: event-seat-flyway:12.11.0-23.26.4
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile.flyway
+    profiles: [maintenance]
+    entrypoint: [/bin/sh, /ops/migrate.sh]
+    environment:
+      FLYWAY_URL: jdbc:oracle:thin:@//db:1521/FREEPDB1
+      FLYWAY_USER: FLYWAY_APP
+      FLYWAY_LOCATIONS: filesystem:/migrations/common,filesystem:/migrations/deploy
+      FLYWAY_CLEAN_DISABLED: 'true'
+      FLYWAY_CREATE_SCHEMAS: 'false'
+      FLYWAY_VALIDATE_ON_MIGRATE: 'true'
+    secrets: [oracle-owner]
+    volumes:
+      - ../src/main/resources/db/migration:/migrations/common:ro
+      - ./migrations:/migrations/deploy:ro
+      - ./migrate.sh:/ops/migrate.sh:ro
+    networks: [database]
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE in deploy/.env}
+    restart: unless-stopped
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_CONFIG_IMPORT: configtree:/run/secrets/
+      SPRING_DATASOURCE_URL: jdbc:oracle:thin:@//db:1521/FREEPDB1
+      SPRING_FLYWAY_ENABLED: 'false'
+      SPRINGDOC_SWAGGER_UI_ENABLED: 'false'
+      SPRINGDOC_API_DOCS_ENABLED: 'false'
+    secrets:
+      - source: oracle-runtime
+        target: spring.datasource.password
+    networks: [proxy, database]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, http://127.0.0.1:8080/api/events]
+      interval: 5s
+      timeout: 5s
+      start_period: 30s
+      retries: 24
+    logging: *logging
+
+  proxy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-https://localhost}
+      TLS_ISSUER: ${TLS_ISSUER:-internal}
+    ports:
+      - '${HTTPS_BIND:-127.0.0.1}:${HTTPS_PORT:-8443}:443/tcp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge, proxy]
+    security_opt: [no-new-privileges:true]
+    logging: *logging
+
+secrets:
+  oracle-admin:
+    file: ./.secrets/oracle-admin
+  oracle-owner:
+    file: ./.secrets/oracle-owner
+  oracle-runtime:
+    file: ./.secrets/oracle-runtime
+
+networks:
+  edge:
+  proxy:
+    internal: true
+  database:
+    internal: true
+
+volumes:
+  oracle-data:
+  caddy-data:
+  caddy-config:

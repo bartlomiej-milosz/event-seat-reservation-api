@@ -1,0 +1,30 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+{$SITE_ADDRESS:https://localhost} {
+	tls {
+		issuer {$TLS_ISSUER:internal}
+	}
+
+	log {
+		output stdout
+		format json
+	}
+
+	@catalog path_regexp ^/api/(events(/-?[0-9]+/seats)?|venues(/-?[0-9]+/(sectors|seats))?)$
+	@read method GET HEAD
+
+	header X-Content-Type-Options nosniff
+	handle @catalog {
+		handle @read {
+			reverse_proxy app:8080
+		}
+		header Allow "GET, HEAD"
+		respond 405
+	}
+	handle {
+		respond 404
+	}
+}

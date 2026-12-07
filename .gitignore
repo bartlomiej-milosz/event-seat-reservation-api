@@ -11,4 +11,9 @@ target/
 .DS_Store
 
 # Local learning notes
-/notes/
+/notes/*
+!/notes/deployment-hardening.md
+
+# Deployment credentials and exports
+/deploy/.secrets/
+/deploy/backups/
